@@ -1,5 +1,5 @@
-const COLS = 10;
-const ROWS = 20;
+const x = 10;
+const y = 20;
 let board = [];
 let currentShape;
 let currentColor;
@@ -110,11 +110,11 @@ function createBoard() {
     grid.style.borderCollapse = "collapse";
     grid.style.backgroundColor = "#111"; // Dark background for the board
 
-    for (let r = 0; r < ROWS; r++) {
+    for (let r = 0; r < y; r++) {
         let tableRow = document.createElement(`tr`);
         let rowArray = []; 
         
-        for (let c = 0; c < COLS; c++) {
+        for (let c = 0; c < x; c++) {
             let cell = new Cell(c, r);
             rowArray.push(cell); 
             tableRow.appendChild(cell.td);
@@ -128,8 +128,8 @@ function createBoard() {
 // Visual update function: Maps our JavaScript variables to the HTML table
 function draw() {
     // 1. Clear the entire board back to empty/locked colors
-    for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < y; r++) {
+        for (let c = 0; c < x; c++) {
             let cellColor;
             if (board[r][c].value == 0) {
                 cellColor = "transparent"
@@ -149,7 +149,7 @@ function draw() {
                 let drawX = activePlayer.x + c;
 
                 // Ensure we don't try to draw outside the bounds of our table array
-                if (drawY < ROWS && drawX >= 0 && drawX < COLS) {
+                if (drawY < y && drawX >= 0 && drawX < x) {
                     board[drawY][drawX].setColor(currentColor);
                 }
             }
