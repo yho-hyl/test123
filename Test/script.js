@@ -23,6 +23,7 @@ class Cell {
         this.y = y;
         this.value = 0; // 0 means empty, a string means it contains a locked color
         this.td = this.generateCellDiv(); 
+        this.placed = false;
     } 
     
     generateCellDiv() {
@@ -40,20 +41,15 @@ class Cell {
         this.td.style.backgroundColor = color;
     }
 }
-/*
 
-
-       0  1  2             0  1  2
-    0  1  2  3          0  7  4  1
-    1  4  5  6          1  8  5  2
-    2  7  8  9          2  9  6  3
-
-*/
 
 class Player {
     
     constructor() {
+        // Create Block
         this.spawnPiece();
+
+        // Arrow Key event listners
         document.addEventListener('keydown', (event) => {
             switch (event.key) {
                 case 'ArrowUp':
@@ -66,24 +62,37 @@ class Player {
                         rotatedShape.push(newRow);
                     }
                     // Apply the rotation back to the global variable!
-                    currentShape = rotatedShape; 
-                    console.log("Up arrow pressed")
-                    draw(); // Force a screen update
-                    break;
+                    if (checkCollision(currentShape, currentX, currentY) == false) {
+                        currentShape = rotatedShape; 
+                        update(); // Force a screen update
+                        break;
+                    } else {
+
+                    }
+
                 case 'ArrowDown':
-                    console.log('Down arrow pressed');
-                    this.y++
-                    break;
+                    if (checkCollision(currentShape, currentX, currentY) == false) {
+                        this.y++
+                        update()
+                        break;
+                    }
+
                 case 'ArrowLeft':
-                    console.log('Left arrow pressed');
-                    this.x--
-                    break;
+                    if (checkCollision(currentShape, currentX, currentY) == false) {
+                        this.x--
+                        update()
+                        break;
+                    }
+
                 case 'ArrowRight':
-                    console.log('Right arrow pressed');
-                    this.x++
-                    break;
+                    if (checkCollision(currentShape, currentX, currentY) == false) {
+                        this.x++
+                        update()
+                        break;
+                    }
             }
         })
+
     }
 
 
@@ -97,13 +106,35 @@ class Player {
 
     // You called this grabity() - let's make it actually move the piece!
     applyGravity() {
-        this.y++;
+        this.y++
         // Note: No collision detection here yet! The piece will fall off the screen.
     }
 
-    
+    checkCollision(cs, checkX, checkY) {
+        for (let r = 0; r < shape.length; r++) {
+            for (let c = 0; c < shape[r].length; c++) {
+                if (cs[r][c] == 1) {
+                    let testX = checkX + c;
+                    let testY = checkY + r;
 
+                    // Check wall & floor
+                    if (testX < 0 || testX >= x || testY >= y) {
+                        return true;
+                    }
+
+                    // Check if it hit a block
+                    if (testY >= 0 && tbl[testY][testX].placed == true) {
+                        return true;
+                    }
+                }
+            }
+        }
+        // No collision
+        return false;
+    }
 }
+
+
 
 function createBoard() {
     let grid = document.createElement(`table`);
@@ -125,8 +156,14 @@ function createBoard() {
     document.body.appendChild(grid);
 }
 
+
+
+
+///add placed values
+
+
 // Visual update function: Maps our JavaScript variables to the HTML table
-function draw() {
+function update() {
     // 1. Clear the entire board back to empty/locked colors
     for (let r = 0; r < y; r++) {
         for (let c = 0; c < x; c++) {
@@ -145,12 +182,12 @@ function draw() {
     for (let r = 0; r < currentShape.length; r++) {
         for (let c = 0; c < currentShape[r].length; c++) {
             if (currentShape[r][c] === 1) { // If part of the shape exists here
-                let drawY = activePlayer.y + r;
-                let drawX = activePlayer.x + c;
+                let updateY = activePlayer.y + r;
+                let updateX = activePlayer.x + c;
 
                 // Ensure we don't try to draw outside the bounds of our table array
-                if (drawY < y && drawX >= 0 && drawX < x) {
-                    board[drawY][drawX].setColor(currentColor);
+                if (updateY < y && updateX >= 0 && updateX < x) {
+                    board[updateY][updateX].setColor(currentColor);
                 }
             }
         }
@@ -162,8 +199,8 @@ function draw() {
 createBoard();
 let activePlayer = new Player();
 
-// Game Loop: Every 500 milliseconds, apply gravity and redraw the screen
-setInterval(() => {
+// Game Loop: Every 200 milliseconds, apply gravity and redraw the screen
+setInterval(function() {
     activePlayer.applyGravity();
-    draw();
+    update();
 }, 200);
