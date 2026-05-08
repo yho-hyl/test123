@@ -152,7 +152,7 @@ function clearLines() {
                 for (let c = 0; c < x; c++) {
                     tbl[moveRow][c].isLocked = tbl[moveRow - 1][c].isLocked;
                     tbl[moveRow][c].table.style.backgroundColor = tbl[moveRow - 1][c].table.style.backgroundColor;
-                }
+                }   
             }
             
             // Empty the very top row

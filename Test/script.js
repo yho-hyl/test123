@@ -1,152 +1,84 @@
-const x = 10;
-const y = 20;
-let board = [];
-let currentShape;
-let currentColor;
+// --- Game Constants & Variables ---
+const column = 10; // Grid width
+const row = 20;    // Grid height
+let board = [];    // 2D array storing the grid state
+let currentShape;  // The active falling piece layout
+let currentColor;  // The active falling piece color
 
-// Moved to global scope so all functions and classes can access them
-const pieces = [
-    [[1,1,1,1]],           // | piece
-    [[1,1],[1,1]],         // ■ piece
-    [[0,1,0],[1,1,1]],     // T piece
-    [[1,0,0],[1,1,1]],     // L piece
-    [[0,0,1],[1,1,1]],     // ⅃ piece
-    [[0,1,1],[1,1,0]],     // S piece
-    [[1,1,0],[0,1,1]]      // Z piece
-];
+// --- Score System ---
+let score = 0;
+let highScore = localStorage.getItem("tetrisHighScore") || 0;
 
-const colors = ["cyan", "yellow", "purple", "orange", "blue", "green", "red"];
+// Create and style the score UI
+let scoreBoard = document.createElement("div");
+scoreBoard.style.fontFamily = "sans-serif";
+scoreBoard.style.fontSize = "20px";
+scoreBoard.style.fontWeight = "bold";
+scoreBoard.style.marginBottom = "10px";
+document.body.appendChild(scoreBoard);
 
-class Cell {
-    constructor(x, y) {
-        this.x = x;
-        this.y = y;
-        this.value = 0; // 0 means empty, a string means it contains a locked color
-        this.td = this.generateCellDiv(); 
-        this.placed = false;
-    } 
-    
-    generateCellDiv() {
-        let td = document.createElement(`td`);
-        td.style.width = "20px";
-        td.style.height = "20px"; 
-        td.style.backgroundColor = "transparent";
-        // Added a faint border so you can actually see the grid!
-        td.style.border = "1px solid #333"; 
-        return td;
-    }
+// Updates the visible score text
+function updateScoreDisplay() {
+    scoreBoard.innerHTML = `Score: ${score} | High Score: ${highScore}`;
+}
+updateScoreDisplay();
 
-    // Helper method to change the cell's color
-    setColor(color) {
-        this.td.style.backgroundColor = color;
+// --- Tetrimino (Shape) Classes ---
+
+// Base class for all pieces
+class Block {
+    constructor(shape, color) {
+        this.shape = shape; // 2D array representing the shape (1s and 0s)
+        this.color = color;
     }
 }
 
-
-class Player {
-    
-    constructor() {
-        // Create Block
-        this.spawnPiece();
-
-        // Arrow Key event listners
-        document.addEventListener('keydown', (event) => {
-            switch (event.key) {
-                case 'ArrowUp':
-                    let rotatedShape = [];
-                    for (let c = 0; c < currentShape[0].length; c++) {
-                        let newRow = [];
-                        for (let r = currentShape.length - 1; r >= 0; r--) {
-                            newRow.push(currentShape[r][c]);
-                        }
-                        rotatedShape.push(newRow);
-                    }
-                    // Apply the rotation back to the global variable!
-                    if (checkCollision(currentShape, currentX, currentY) == false) {
-                        currentShape = rotatedShape; 
-                        update(); // Force a screen update
-                        break;
-                    } else {
-
-                    }
-
-                case 'ArrowDown':
-                    if (checkCollision(currentShape, currentX, currentY) == false) {
-                        this.y++
-                        update()
-                        break;
-                    }
-
-                case 'ArrowLeft':
-                    if (checkCollision(currentShape, currentX, currentY) == false) {
-                        this.x--
-                        update()
-                        break;
-                    }
-
-                case 'ArrowRight':
-                    if (checkCollision(currentShape, currentX, currentY) == false) {
-                        this.x++
-                        update()
-                        break;
-                    }
-            }
-        })
-
-    }
-
-
-    spawnPiece() {
-        let randomIndex = Math.floor(Math.random() * pieces.length);
-        currentShape = pieces[randomIndex];
-        currentColor = colors[randomIndex];
-        this.x = 3; // Start near the middle
-        this.y = 0; // Start at the top
-    }
-
-    // You called this grabity() - let's make it actually move the piece!
-    applyGravity() {
-        this.y++
-        // Note: No collision detection here yet! The piece will fall off the screen.
-    }
-
-    checkCollision(cs, checkX, checkY) {
-        for (let r = 0; r < shape.length; r++) {
-            for (let c = 0; c < shape[r].length; c++) {
-                if (cs[r][c] == 1) {
-                    let testX = checkX + c;
-                    let testY = checkY + r;
-
-                    // Check wall & floor
-                    if (testX < 0 || testX >= x || testY >= y) {
-                        return true;
-                    }
-
-                    // Check if it hit a block
-                    if (testY >= 0 && tbl[testY][testX].placed == true) {
-                        return true;
-                    }
-                }
-            }
-        }
-        // No collision
-        return false;
-    }
+// Individual piece definitions
+class IBlock extends Block {
+    constructor() { super([[1, 1, 1, 1]], "cyan"); }
 }
 
+class OBlock extends Block {
+    constructor() { super([[1, 1], [1, 1]], "yellow"); }
+}
 
+class TBlock extends Block {
+    constructor() { super([[0, 1, 0], [1, 1, 1]], "purple"); }
+}
 
+class LBlock extends Block {
+    constructor() { super([[1, 0, 0], [1, 1, 1]], "orange"); }
+}
+
+class JBlock extends Block {
+    constructor() { super([[0, 0, 1], [1, 1, 1]], "blue"); }
+}
+
+class SBlock extends Block {
+    constructor() { super([[0, 1, 1], [1, 1, 0]], "green"); }
+}
+
+class ZBlock extends Block {
+    constructor() { super([[1, 1, 0], [0, 1, 1]], "red"); }
+}
+
+// Array to easily pick a random piece
+const blockTypes = [IBlock, OBlock, TBlock, LBlock, JBlock, SBlock, ZBlock];
+
+// --- Board Generation ---
+
+// Builds the HTML table and populates the board array
 function createBoard() {
     let grid = document.createElement(`table`);
     grid.style.borderCollapse = "collapse";
-    grid.style.backgroundColor = "#111"; // Dark background for the board
-
-    for (let r = 0; r < y; r++) {
+    grid.style.backgroundColor = "black";
+     
+    for (let r = 0; r < row; r++) {
         let tableRow = document.createElement(`tr`);
         let rowArray = []; 
         
-        for (let c = 0; c < x; c++) {
-            let cell = new Cell(c, r);
+        for (let c = 0; c < column; c++) {
+            let cell = new Cell(c, r); // Create a new cell object
             rowArray.push(cell); 
             tableRow.appendChild(cell.td);
         }
@@ -156,51 +88,230 @@ function createBoard() {
     document.body.appendChild(grid);
 }
 
+// Represents a single square on the grid
+class Cell {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.td = this.generateCellDiv(); // The visual HTML element
+        this.collide = false; // Tracks if a locked piece occupies this cell
+    } 
+    
+    // Creates the HTML table data cell
+    generateCellDiv() {
+        let td = document.createElement(`td`);
+        td.style.width = "15px";
+        td.style.height = "15px"; 
+        td.style.backgroundColor = "transparent";
+        return td;
+    }
+}
 
+// --- Player Logic ---
 
+// Handles the active piece and controls
+class player {
+    constructor () {
+        this.spawnPiece();
 
-///add placed values
+        // Keyboard controls
+        document.addEventListener('keydown', function(key) {
+            switch (key.keyCode) {
+                case 38: // Up Arrow - Rotate
+                    let rotatedShape = [];
+                    // Matrix rotation math
+                    for (let c = 0; c < currentShape[0].length; c++) {
+                        let newRow = [];
+                        for (let r = currentShape.length - 1; r >= 0; r--) {
+                            newRow.push(currentShape[r][c]);
+                        }
+                        rotatedShape.push(newRow);
+                    }
+                    // Apply rotation if it doesn't hit anything
+                    if (activePlayer.checkCollision(rotatedShape, activePlayer.x, activePlayer.y) == false) {
+                        currentShape = rotatedShape;
+                        update();
+                    }
+                    break;
 
-
-// Visual update function: Maps our JavaScript variables to the HTML table
-function update() {
-    // 1. Clear the entire board back to empty/locked colors
-    for (let r = 0; r < y; r++) {
-        for (let c = 0; c < x; c++) {
-            let cellColor;
-            if (board[r][c].value == 0) {
-                cellColor = "transparent"
-
-            } else {
-                cellColor = board[r][c].value;
+                case 37: // Left Arrow - Move Left
+                    if (activePlayer.checkCollision(currentShape, activePlayer.x - 1, activePlayer.y) == false) {
+                        activePlayer.x--;
+                        update();
+                    }
+                    break;
+                
+                case 39: // Right Arrow - Move Right
+                    if (activePlayer.checkCollision(currentShape, activePlayer.x + 1, activePlayer.y) == false) {
+                        activePlayer.x++;
+                        update();
+                    }
+                    break;
+                
+                case 40: // Down Arrow - Move Down Faster
+                    if (activePlayer.checkCollision(currentShape, activePlayer.x, activePlayer.y + 1) == false) {
+                        activePlayer.y++;
+                        update();
+                    }
+                    break;
             }
-        board[r][c].setColor(cellColor);
+        });
+    }
+    
+    // Selects and positions a new random piece at the top
+    spawnPiece() {
+        let randomIndex = Math.floor(Math.random() * blockTypes.length);
+        let newBlock = new blockTypes[randomIndex](); 
+        
+        currentShape = newBlock.shape;
+        currentColor = newBlock.color;
+        
+        this.x = 3; // Center start position
+        this.y = -1; // Starts slightly above the visible board
+    }
+
+    // Moves the piece down automatically
+    gravity() {
+        if (this.checkCollision(currentShape, this.x, this.y + 1) == false) {
+            this.y++; // Drop down by 1
+        } else {
+            this.lockPiece(); // Stop moving if it hits the floor or another piece
         }
     }
 
-    // 2. Draw the active player piece on top of the board
-    for (let r = 0; r < currentShape.length; r++) {
-        for (let c = 0; c < currentShape[r].length; c++) {
-            if (currentShape[r][c] === 1) { // If part of the shape exists here
-                let updateY = activePlayer.y + r;
-                let updateX = activePlayer.x + c;
+    // Checks if a proposed move hits the walls, floor, or a locked block
+    checkCollision(cs, checkX, checkY) {
+        for (let r = 0; r < cs.length; r++) {
+            for (let c = 0; c < cs[r].length; c++) {
+                if (cs[r][c] == 1) { // Only check solid parts of the shape
+                    let testX = checkX + c;
+                    let testY = checkY + r;
 
-                // Ensure we don't try to draw outside the bounds of our table array
-                if (updateY < y && updateX >= 0 && updateX < x) {
-                    board[updateY][updateX].setColor(currentColor);
+                    // Out of bounds check
+                    if (testX < 0 || testX >= column || testY >= row) {
+                        return true; 
+                    }
+
+                    // Collision with locked blocks
+                    if (testY >= 0 && board[testY][testX].collide == true) {
+                        return true;
+                    }
                 }
             }
+        }
+        return false; // Move is safe
+    }
+
+    // Freezes the piece into the board array permanently
+    lockPiece() {
+        for (let r = 0; r < currentShape.length; r++) {
+            for (let c = 0; c < currentShape[r].length; c++) {
+                if (currentShape[r][c] == 1) {
+                    let lockY = this.y + r;
+                    let lockX = this.x + c;
+                    
+                    if (lockY >= 0) {
+                        board[lockY][lockX].collide = true; // Mark cell as occupied
+                        board[lockY][lockX].color = currentColor;
+                        board[lockY][lockX].td.style.backgroundColor = currentColor;
+                    }
+                }
+            }
+        }
+        
+        this.clearLines(); // Check for scoring
+        this.spawnPiece(); // Drop the next piece
+    }
+
+    // Checks for full rows, removes them, and drops blocks above
+    clearLines() {
+        let linesClearedThisTurn = 0;
+
+        for (let r = row - 1; r >= 0; r--) { 
+            let isFull = true;
+            
+            // Check if every cell in the row is filled
+            for (let c = 0; c < column; c++) { 
+                if (board[r][c].collide == false) {
+                    isFull = false;
+                    break;
+                }
+            }
+            
+            // Execute row clear
+            if (isFull == true) {
+                linesClearedThisTurn++;
+
+                // Shift all rows above down by 1
+                for (let moveRow = r; moveRow > 0; moveRow--) {
+                    for (let c = 0; c < column; c++) { 
+                        board[moveRow][c].collide = board[moveRow - 1][c].collide;
+                        board[moveRow][c].td.style.backgroundColor = board[moveRow - 1][c].td.style.backgroundColor;
+                    }
+                }
+                
+                // Clear the very top row so it's fresh
+                for (let c = 0; c < column; c++) { 
+                    board[0][c].collide = false;
+                    board[0][c].td.style.backgroundColor = "transparent";
+                }
+                
+                r++; // Re-check the current row index since blocks shifted down
+            }
+        }
+
+        // Apply scoring and save high score
+        if (linesClearedThisTurn > 0) {
+            score += (linesClearedThisTurn * 100);
+            
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem("tetrisHighScore", highScore);
+            }
+            
+            updateScoreDisplay();
         }
     }
 }
 
-// --- Game Initialization ---
+// --- Visual Updates ---
+
+// Redraws the board to show movement
+function update() {
+    // 1. Erase the active piece from its old position
+    for (let r = 0; r < row; r++) {
+        for (let c = 0; c < column; c++) {
+            if (board[r][c].collide == false) { // Don't erase locked pieces!
+                board[r][c].color = "transparent"; 
+                board[r][c].td.style.backgroundColor = "transparent"; 
+            }
+        }
+    }
+
+    // 2. Draw the active piece in its new position
+    for (let r = 0; r < currentShape.length; r++) {
+        for (let c = 0; c < currentShape[r].length; c++) {
+            if (currentShape[r][c] == 1) {
+                let updateY = activePlayer.y + r;
+                let updateX = activePlayer.x + c;
+
+                // Ensure it's on screen before trying to color it
+                if (updateY >= 0 && updateY < row && updateX >= 0 && updateX < column) {
+                    board[updateY][updateX].color = currentColor;
+                    board[updateY][updateX].td.style.backgroundColor = currentColor;
+                }
+            } 
+        }
+    }
+}
+
+// --- Initialization ---
 
 createBoard();
-let activePlayer = new Player();
+let activePlayer = new player();
 
-// Game Loop: Every 200 milliseconds, apply gravity and redraw the screen
+// Main game loop - triggers gravity and visual updates 5 times a second
 setInterval(function() {
-    activePlayer.applyGravity();
+    activePlayer.gravity();
     update();
 }, 200);
